@@ -9,6 +9,7 @@ spring:
     exclude:
       - org.springframework.ai.vectorstore.qdrant.autoconfigure.QdrantVectorStoreAutoConfiguration # 禁用 AI 模块的 Qdrant，手动创建
       - org.springframework.ai.vectorstore.milvus.autoconfigure.MilvusVectorStoreAutoConfiguration # 禁用 AI 模块的 Milvus，手动创建
+      - org.springframework.ai.vectorstore.redis.autoconfigure.RedisVectorStoreAutoConfiguration # 禁用 AI 模块的 Redis 向量库，手动创建；自动配置要求唯一 EmbeddingModel，而 OpenAI / Ollama / 通义会各注册一个
   # 数据源配置项
   datasource:
     druid: # Druid 【监控】相关的全局配置
