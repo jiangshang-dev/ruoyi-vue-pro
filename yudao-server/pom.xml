@@ -26,15 +26,24 @@
             <artifactId>yudao-module-system</artifactId>
             <version>${revision}</version>
         </dependency>
+        <dependency>
+            <groupId>cn.iocoder.boot</groupId>
+            <artifactId>yudao-module-infra</artifactId>
+            <version>${revision}</version>
+        </dependency>
 
-        <!-- AI Agent 平台（SpringAI）。默认注释，保证编译速度 -->
+        <!-- 旧版 yudao-module-ai 与 yudao-module-ai1-springai 的 Controller 简单类名相同，
+             会同时注册成 aiAsrController 等 Bean，启动报 ConflictingBeanDefinitionException。
+             当前工程只保留 ai1，旧模块不要再引入。 -->
+        <!--
         <dependency>
             <groupId>cn.iocoder.boot</groupId>
             <artifactId>yudao-module-ai</artifactId>
             <version>${revision}</version>
         </dependency>
+        -->
 
-        <!-- AI1 Agent 相关模块（Spring AI）。默认注释，保证编译速度 -->
+        <!-- AI1 Agent 相关模块（Spring AI） -->
         <dependency>
             <groupId>cn.iocoder.boot</groupId>
             <artifactId>yudao-module-ai1-springai</artifactId>
