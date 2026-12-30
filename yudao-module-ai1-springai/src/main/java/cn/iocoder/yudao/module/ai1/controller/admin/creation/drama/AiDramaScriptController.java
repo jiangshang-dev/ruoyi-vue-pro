@@ -30,7 +30,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 
 @Tag(name = "管理后台 - AI 短剧剧本")
 @RestController
-@RequestMapping("/ai1/drama/script")
+@RequestMapping("/ai/drama/script")
 public class AiDramaScriptController {
 
     @Resource

@@ -30,7 +30,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 
 @Tag(name = "管理后台 - AI 语音识别")
 @RestController
-@RequestMapping("/ai1/asr")
+@RequestMapping("/ai/asr")
 public class AiAsrController {
 
     @Resource

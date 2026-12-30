@@ -38,7 +38,7 @@ import static java.util.Collections.singletonList;
 
 @Tag(name = "管理后台 - AI 技能")
 @RestController
-@RequestMapping("/ai1/skill")
+@RequestMapping("/ai/skill")
 @Validated
 public class AiSkillController {
 

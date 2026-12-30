@@ -34,7 +34,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 
 @Tag(name = "管理后台 - AI MCP")
 @RestController
-@RequestMapping("/ai1/mcp")
+@RequestMapping("/ai/mcp")
 @Validated
 public class AiMcpController {
 

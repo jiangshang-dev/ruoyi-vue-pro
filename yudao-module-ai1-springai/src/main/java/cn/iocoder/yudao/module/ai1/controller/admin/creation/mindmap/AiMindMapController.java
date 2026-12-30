@@ -24,7 +24,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 
 @Tag(name = "管理后台 - AI 思维导图")
 @RestController
-@RequestMapping("/ai1/mind-map")
+@RequestMapping("/ai/mind-map")
 public class AiMindMapController {
 
     @Resource

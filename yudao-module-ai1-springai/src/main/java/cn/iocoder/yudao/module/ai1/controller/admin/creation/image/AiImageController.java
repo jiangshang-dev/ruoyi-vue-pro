@@ -33,7 +33,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 
 @Tag(name = "管理后台 - AI 图片生成")
 @RestController
-@RequestMapping("/ai1/image")
+@RequestMapping("/ai/image")
 @Slf4j
 public class AiImageController {
 

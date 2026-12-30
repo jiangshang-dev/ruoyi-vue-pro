@@ -37,7 +37,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
  */
 @Tag(name = "管理后台 - AI 语音生成")
 @RestController
-@RequestMapping("/ai1/speech")
+@RequestMapping("/ai/speech")
 @Validated
 public class AiSpeechController {
 

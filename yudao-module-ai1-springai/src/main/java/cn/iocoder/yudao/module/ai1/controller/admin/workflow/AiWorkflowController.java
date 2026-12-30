@@ -19,7 +19,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
 @Tag(name = "管理后台 - AI 工作流")
 @RestController
-@RequestMapping("/ai1/workflow")
+@RequestMapping("/ai/workflow")
 @Slf4j
 public class AiWorkflowController {
 

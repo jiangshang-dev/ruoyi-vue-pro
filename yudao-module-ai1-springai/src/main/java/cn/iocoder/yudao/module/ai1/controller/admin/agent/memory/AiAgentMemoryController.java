@@ -35,7 +35,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 
 @Tag(name = "管理后台 - AI 长期记忆")
 @RestController
-@RequestMapping("/ai1/agent/memory")
+@RequestMapping("/ai/agent/memory")
 @Validated
 public class AiAgentMemoryController {
 

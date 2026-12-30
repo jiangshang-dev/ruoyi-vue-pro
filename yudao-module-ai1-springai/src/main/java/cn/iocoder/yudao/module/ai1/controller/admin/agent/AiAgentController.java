@@ -37,7 +37,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 
 @Tag(name = "管理后台 - AI Agent")
 @RestController
-@RequestMapping("/ai1/agent")
+@RequestMapping("/ai/agent")
 @Validated
 public class AiAgentController {
 

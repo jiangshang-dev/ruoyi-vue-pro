@@ -16,6 +16,7 @@
         <module>yudao-module-system</module>
         <module>yudao-module-infra</module>
         <module>yudao-module-ai1-springai</module>
+        <module>yudao-module-exam</module>
     </modules>
 
     <name>${project.artifactId}</name>

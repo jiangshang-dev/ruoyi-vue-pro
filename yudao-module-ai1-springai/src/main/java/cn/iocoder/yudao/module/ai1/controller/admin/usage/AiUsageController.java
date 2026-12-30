@@ -43,7 +43,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
  */
 @Tag(name = "管理后台 - AI 用量分析")
 @RestController
-@RequestMapping("/ai1/usage")
+@RequestMapping("/ai/usage")
 @Validated
 public class AiUsageController {
 

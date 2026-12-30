@@ -34,7 +34,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 
 @Tag(name = "管理后台 - AI 会话")
 @RestController
-@RequestMapping("/ai1/session")
+@RequestMapping("/ai/session")
 @Validated
 public class AiSessionController {
 

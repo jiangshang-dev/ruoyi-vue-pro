@@ -26,7 +26,7 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.SKILL_FILE_NO
 
 @Tag(name = "管理后台 - AI 技能文件")
 @RestController
-@RequestMapping("/ai1/skill/file")
+@RequestMapping("/ai/skill/file")
 @Validated
 public class AiSkillFileController {
 

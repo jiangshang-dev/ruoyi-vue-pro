@@ -21,7 +21,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 
 @Tag(name = "管理后台 - AI 短剧资产")
 @RestController
-@RequestMapping("/ai1/drama/asset")
+@RequestMapping("/ai/drama/asset")
 public class AiDramaAssetController {
 
     @Resource

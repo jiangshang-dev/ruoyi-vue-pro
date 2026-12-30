@@ -38,7 +38,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 
 @Tag(name = "管理后台 - AI 短剧项目")
 @RestController
-@RequestMapping("/ai1/drama/project")
+@RequestMapping("/ai/drama/project")
 public class AiDramaProjectController {
 
     @Resource

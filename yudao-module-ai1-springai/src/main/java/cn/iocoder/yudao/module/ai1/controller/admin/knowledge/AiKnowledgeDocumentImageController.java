@@ -27,7 +27,7 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.KNOWLEDGE_DOC
 
 @Tag(name = "管理后台 - AI 知识库文档图片")
 @RestController
-@RequestMapping("/ai1/knowledge/document-image")
+@RequestMapping("/ai/knowledge/document-image")
 @Validated
 public class AiKnowledgeDocumentImageController {
 

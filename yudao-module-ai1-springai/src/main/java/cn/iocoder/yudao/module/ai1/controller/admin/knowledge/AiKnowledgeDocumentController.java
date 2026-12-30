@@ -28,7 +28,7 @@ import static cn.iocoder.yudao.module.ai1.enums.ErrorCodeConstants.KNOWLEDGE_DOC
 
 @Tag(name = "管理后台 - AI 知识库文档")
 @RestController
-@RequestMapping("/ai1/knowledge/document")
+@RequestMapping("/ai/knowledge/document")
 @Validated
 public class AiKnowledgeDocumentController {
 

@@ -38,7 +38,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
  */
 @Tag(name = "管理后台 - AI PPT 生成")
 @RestController
-@RequestMapping("/ai1/ppt")
+@RequestMapping("/ai/ppt")
 public class AiPptController {
 
     @Resource

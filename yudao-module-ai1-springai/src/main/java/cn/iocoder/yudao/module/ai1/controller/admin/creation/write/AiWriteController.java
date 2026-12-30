@@ -24,7 +24,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 
 @Tag(name = "管理后台 - AI 写作翻译")
 @RestController
-@RequestMapping("/ai1/write")
+@RequestMapping("/ai/write")
 public class AiWriteController {
 
     @Resource

@@ -26,7 +26,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 
 @Tag(name = "管理后台 - AI 模型")
 @RestController
-@RequestMapping("/ai1/model")
+@RequestMapping("/ai/model")
 @Validated
 public class AiModelController {
 

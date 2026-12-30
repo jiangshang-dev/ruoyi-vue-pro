@@ -33,7 +33,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 
 @Tag(name = "管理后台 - AI 请求日志")
 @RestController
-@RequestMapping("/ai1/request-log")
+@RequestMapping("/ai/request-log")
 @Validated
 public class AiRequestLogController {
 

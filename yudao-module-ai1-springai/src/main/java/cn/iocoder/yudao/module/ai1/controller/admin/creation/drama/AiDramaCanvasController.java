@@ -20,7 +20,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 
 @Tag(name = "管理后台 - AI 短剧画布")
 @RestController
-@RequestMapping("/ai1/drama/canvas")
+@RequestMapping("/ai/drama/canvas")
 public class AiDramaCanvasController {
 
     @Resource

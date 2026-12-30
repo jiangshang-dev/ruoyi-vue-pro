@@ -31,7 +31,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
 
 @Tag(name = "管理后台 - AI 音乐生成")
 @RestController
-@RequestMapping("/ai1/music")
+@RequestMapping("/ai/music")
 public class AiMusicController {
 
     @Resource

@@ -25,7 +25,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 
 @Tag(name = "管理后台 - AI 工具")
 @RestController
-@RequestMapping("/ai1/tool")
+@RequestMapping("/ai/tool")
 @Validated
 public class AiToolController {
 

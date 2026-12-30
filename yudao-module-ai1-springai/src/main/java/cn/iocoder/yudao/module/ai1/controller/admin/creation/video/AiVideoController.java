@@ -34,7 +34,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
  */
 @Tag(name = "管理后台 - AI 视频生成")
 @RestController
-@RequestMapping("/ai1/video")
+@RequestMapping("/ai/video")
 public class AiVideoController {
 
     @Resource

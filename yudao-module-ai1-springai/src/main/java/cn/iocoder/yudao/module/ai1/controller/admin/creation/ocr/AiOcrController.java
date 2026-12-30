@@ -36,7 +36,7 @@ import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUti
  */
 @Tag(name = "管理后台 - OCR 文字识别")
 @RestController
-@RequestMapping("/ai1/ocr")
+@RequestMapping("/ai/ocr")
 public class AiOcrController {
 
     @Resource

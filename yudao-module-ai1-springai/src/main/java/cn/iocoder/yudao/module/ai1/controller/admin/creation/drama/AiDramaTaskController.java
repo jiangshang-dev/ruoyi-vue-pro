@@ -23,7 +23,7 @@ import static cn.iocoder.yudao.framework.common.util.collection.CollectionUtils.
 
 @Tag(name = "管理后台 - AI 短剧生成任务")
 @RestController
-@RequestMapping("/ai1/drama/task")
+@RequestMapping("/ai/drama/task")
 public class AiDramaTaskController {
 
     @Resource
