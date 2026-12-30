@@ -61,6 +61,13 @@ public class ExamRecordController {
         return success(examRecordService.getRecordDetail(id));
     }
 
+    @GetMapping("/practice-detail")
+    @Operation(summary = "获得练习/背题模式详情", description = "练习记录在作答过程中返回答案与解析，仅本人可查看；考试记录不提前泄题")
+    @Parameter(name = "id", description = "作答记录编号", required = true, example = "1")
+    public CommonResult<ExamRecordDetailRespVO> getPracticeRecordDetail(@RequestParam("id") Long id) {
+        return success(examRecordService.getPracticeRecordDetail(id));
+    }
+
     @GetMapping("/get")
     @Operation(summary = "获得作答记录")
     @Parameter(name = "id", description = "作答记录编号", required = true, example = "1")

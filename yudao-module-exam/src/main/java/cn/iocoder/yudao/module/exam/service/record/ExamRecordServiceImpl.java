@@ -827,6 +827,22 @@ public class ExamRecordServiceImpl implements ExamRecordService {
 
     @Override
     public ExamRecordDetailRespVO getRecordDetail(Long id) {
+        return buildRecordDetail(id, false);
+    }
+
+    @Override
+    public ExamRecordDetailRespVO getPracticeRecordDetail(Long id) {
+        // 练习模式 / 背题模式在作答过程中就需要查看答案解析：
+        // 仅对「练习类型」记录强制展示；考试类型记录仍严格遵守交卷/试卷答案展示设置，防止考前泄题
+        return buildRecordDetail(id, true);
+    }
+
+    /**
+     * 组装作答详情
+     *
+     * @param forceShowAnswer 是否强制展示答案与解析（仅练习/背题模式使用，且内部会再次校验记录类型）
+     */
+    private ExamRecordDetailRespVO buildRecordDetail(Long id, boolean forceShowAnswer) {
         ExamRecordDO record = recordMapper.selectById(id);
         if (record == null) {
             throw exception(RECORD_NOT_EXISTS);
@@ -834,14 +850,18 @@ public class ExamRecordServiceImpl implements ExamRecordService {
         if (!Objects.equals(record.getUserId(), SecurityFrameworkUtils.getLoginUserId())) {
             throw exception(RECORD_NOT_BELONG_TO_YOU);
         }
+        // 强制答案仅对练习记录生效；考试记录即使调用练习详情接口也不提前泄露答案
+        boolean force = forceShowAnswer
+                && ExamRecordTypeEnum.PRACTICE.getType().equals(record.getType());
         // 1. 作答记录
         ExamRecordDetailRespVO detail = new ExamRecordDetailRespVO();
         detail.setRecord(BeanUtils.toBean(record, ExamRecordRespVO.class));
         fillSubjectName(Collections.singletonList(detail.getRecord()));
 
         // 2. 是否展示答案与解析
-        boolean showAnswer = !ExamRecordStatusEnum.ANSWERING.getStatus().equals(record.getStatus());
-        if (record.getPaperId() != null) {
+        boolean showAnswer = force
+                || !ExamRecordStatusEnum.ANSWERING.getStatus().equals(record.getStatus());
+        if (!force && record.getPaperId() != null) {
             ExamPaperDO paper = paperMapper.selectById(record.getPaperId());
             if (paper != null && ExamShowAnswerModeEnum.NEVER.getMode().equals(paper.getShowAnswerMode())) {
                 showAnswer = false;

@@ -5,7 +5,9 @@ import { questionTypeLabel, questionTypeTag } from '@/utils/exam-dict'
 
 const props = defineProps({
   answers: { type: Array, default: () => [] },
-  showAnswer: { type: Boolean, default: true }
+  showAnswer: { type: Boolean, default: true },
+  // 单题模式下传入当前题在完整列表中的下标，保证题号与答题卡一致
+  startIndex: { type: Number, default: 0 }
 })
 
 const sortedAnswers = computed(() =>
@@ -49,7 +51,7 @@ function scoreTagType(answer) {
   <div class="review-list">
     <div v-for="(answer, index) in sortedAnswers" :key="answer.id" class="review-card lx-card">
       <div class="review-head">
-        <span class="q-no">{{ index + 1 }}</span>
+        <span class="q-no">{{ startIndex + index + 1 }}</span>
         <el-tag :type="questionTypeTag(answer.questionType)" size="small">
           {{ questionTypeLabel(answer.questionType) }}
         </el-tag>

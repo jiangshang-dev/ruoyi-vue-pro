@@ -56,6 +56,14 @@ public interface ExamRecordService {
     ExamRecordDetailRespVO getRecordDetail(Long id);
 
     /**
+     * 获得练习/背题模式的作答详情（作答过程中即可看答案解析），仅本人练习记录可强制展示
+     *
+     * @param id 作答记录编号
+     * @return 作答详情（showAnswer=true）
+     */
+    ExamRecordDetailRespVO getPracticeRecordDetail(Long id);
+
+    /**
      * 获得作答记录
      *
      * @param id 编号

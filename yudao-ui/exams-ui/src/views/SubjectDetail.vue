@@ -18,6 +18,7 @@ import { getSimpleKnowledgePointList } from '@/api/knowledgePoint'
 import { createExamRecord, createPracticeRecord } from '@/api/record'
 import { useAuthGuard } from '@/utils/auth'
 import {
+  ANSWER_MODE_OPTIONS,
   DIFFICULTY_OPTIONS,
   GRADE_MAP,
   PAPER_TYPE_MAP,
@@ -41,6 +42,8 @@ const startingPractice = ref(false)
 
 const practiceForm = reactive({
   practiceMode: 1,
+  // 作答模式：exam 考试 / practice 练习（逐题出答案）/ recite 背题
+  answerMode: 'exam',
   knowledgePointIds: [],
   types: [],
   difficulty: null,
@@ -96,7 +99,7 @@ async function startExam(paper) {
   startingPaperId.value = paper.id
   try {
     const recordId = await createExamRecord({ paperId: paper.id })
-    router.push(`/exam/run?recordId=${recordId}&mode=exam`)
+    router.push(`/exam/run?recordId=${recordId}&answerMode=exam`)
   } catch {
     ElMessage.error('开始考试失败，请稍后重试')
   } finally {
@@ -130,7 +133,9 @@ async function startPractice() {
     }
     const recordId = await createPracticeRecord(payload)
     ElMessage.success('练习已开始')
-    router.push(`/exam/run?recordId=${recordId}&mode=practice`)
+    router.push(
+      `/exam/run?recordId=${recordId}&answerMode=${practiceForm.answerMode}`
+    )
   } catch {
     ElMessage.error('开始练习失败，请稍后重试')
   } finally {
@@ -234,6 +239,26 @@ onMounted(() => {
 
           <div class="practice-card lx-card" v-loading="pointsLoading">
             <el-form label-position="top" class="practice-form">
+              <!-- 作答模式：考试 / 练习 / 背题 -->
+              <el-form-item label="作答模式">
+                <div class="answer-mode-grid">
+                  <button
+                    v-for="m in ANSWER_MODE_OPTIONS"
+                    :key="m.value"
+                    type="button"
+                    class="answer-mode-card"
+                    :class="{ 'is-active': practiceForm.answerMode === m.value }"
+                    @click="practiceForm.answerMode = m.value"
+                  >
+                    <span class="answer-mode-card__label">
+                      <i class="answer-mode-card__radio" />
+                      {{ m.label }}
+                    </span>
+                    <span class="answer-mode-card__desc">{{ m.desc }}</span>
+                  </button>
+                </div>
+              </el-form-item>
+
               <el-form-item label="练习模式">
                 <el-radio-group v-model="practiceForm.practiceMode">
                   <el-radio-button :value="1">{{ PRACTICE_MODE_MAP[1] }}</el-radio-button>
@@ -312,7 +337,13 @@ onMounted(() => {
                 @click="startPractice"
               >
                 <el-icon class="el-icon--left"><VideoPlay /></el-icon>
-                开始练习
+                {{
+                  practiceForm.answerMode === 'recite'
+                    ? '开始背题'
+                    : practiceForm.answerMode === 'practice'
+                      ? '开始练习 · 逐题出答案'
+                      : '开始考试模式练习'
+                }}
               </el-button>
             </el-form>
           </div>
@@ -393,26 +424,136 @@ onMounted(() => {
   opacity: 0.95;
 }
 
+/* Tab 行以白色分段卡片形式悬浮在蓝色 Hero 与内容区交界处（红框区域样式调整） */
 .content {
-  margin-top: -12px;
+  position: relative;
+  z-index: 2;
+  margin-top: -20px;
 }
 .detail-tabs {
   background: transparent;
 }
 .detail-tabs :deep(.el-tabs__header) {
-  margin-bottom: 14px;
+  margin: 0 0 16px;
+  padding: 6px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(31, 35, 41, 0.1);
 }
 .detail-tabs :deep(.el-tabs__nav-wrap::after) {
   display: none;
 }
+.detail-tabs :deep(.el-tabs__nav) {
+  display: flex;
+  width: 100%;
+  border: none;
+}
+.detail-tabs :deep(.el-tabs__active-bar) {
+  display: none;
+}
 .detail-tabs :deep(.el-tabs__item) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  height: 42px;
+  line-height: 1;
+  padding: 0 !important;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
+  color: var(--text-regular);
+  border-radius: 12px;
+  transition: color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+.detail-tabs :deep(.el-tabs__item:hover:not(.is-active)) {
+  color: var(--brand-blue);
+  background: var(--brand-blue-light);
+}
+.detail-tabs :deep(.el-tabs__item.is-active) {
+  color: #fff;
+  background: linear-gradient(90deg, #00a1d6 0%, #35b6e0 100%);
+  box-shadow: 0 4px 12px rgba(0, 161, 214, 0.32);
 }
 .tab-label {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+}
+
+/* 作答模式选择卡片（考试 / 练习 / 背题） */
+.answer-mode-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  width: 100%;
+}
+.answer-mode-card {
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  background: #f7f8fa;
+  border: 1.5px solid var(--border-color);
+  border-radius: 14px;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+.answer-mode-card:hover {
+  border-color: #9fdcf0;
+  background: var(--brand-blue-light);
+}
+.answer-mode-card.is-active {
+  background: linear-gradient(135deg, #eaf8ff 0%, #f5fbff 100%);
+  border-color: var(--brand-blue);
+  box-shadow: 0 4px 14px rgba(0, 161, 214, 0.16);
+}
+.answer-mode-card__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+.answer-mode-card__radio {
+  position: relative;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #c0c4cc;
+  border-radius: 50%;
+  transition: border-color 0.18s ease;
+}
+.answer-mode-card.is-active .answer-mode-card__radio {
+  border-color: var(--brand-blue);
+}
+.answer-mode-card.is-active .answer-mode-card__radio::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  background: var(--brand-blue);
+  border-radius: 50%;
+}
+.answer-mode-card__desc {
+  display: block;
+  margin-top: 6px;
+  padding-left: 24px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+@media (min-width: 640px) {
+  .answer-mode-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .answer-mode-card__desc {
+    padding-left: 0;
+  }
+}
+@media (min-width: 900px) {
+  .detail-tabs :deep(.el-tabs__header) {
+    max-width: 480px;
+  }
 }
 
 .paper-list {

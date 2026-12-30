@@ -18,9 +18,12 @@ import {
 import {
   createExamRecord,
   getRecordDetail,
+  getPracticeRecordDetail,
   saveAnswer,
   submitRecord
 } from '@/api/record'
+import QuestionReview from '@/components/QuestionReview.vue'
+import AiAssistant from '@/components/AiAssistant.vue'
 import { questionTypeLabel, questionTypeTag, formatSeconds } from '@/utils/exam-dict'
 
 const route = useRoute()
@@ -35,6 +38,42 @@ const currentId = ref(0)
 const formModel = reactive({})
 const markedMap = reactive({})
 const saveState = reactive({})
+// 练习模式下已揭示答案的题目（key=questionId）；背题模式全部直接展示
+const revealedMap = reactive({})
+
+/**
+ * 作答模式（仅对自定义练习生效；试卷模考固定为 exam）：
+ * - exam     考试模式：全部做完后统一交卷判分出答案（原有流程）
+ * - practice 练习模式：每做完一题立即揭示该题答案与解析
+ * - recite   背题模式：题目自带答案解析，无需作答
+ */
+const answerMode = computed(() => {
+  const m = route.query.answerMode
+  return m === 'practice' || m === 'recite' ? m : 'exam'
+})
+const isRecite = computed(() => answerMode.value === 'recite')
+const isPractice = computed(() => answerMode.value === 'practice')
+const modeLabel = computed(
+  () => ({ exam: '考试模式', practice: '练习模式', recite: '背题模式' })[answerMode.value]
+)
+const modeTagType = computed(
+  () => ({ exam: 'danger', practice: 'success', recite: 'warning' })[answerMode.value]
+)
+/** 当前题是否进入「答案解析视图」：背题模式恒为是；练习模式需该题已揭示 */
+const currentReviewView = computed(() => {
+  const cur = currentAnswer.value
+  if (!cur) return false
+  if (isRecite.value) return true
+  return isPractice.value && !!revealedMap[cur.questionId]
+})
+/** 练习模式下哪些题型需要手动点「确认答案」（多选、填空、主观题）；单选/判断选择即判 */
+const currentNeedConfirm = computed(() => {
+  const t = currentAnswer.value?.questionType
+  return t === 2 || t === 4 || t === 5 || t === 6 || t === 7
+})
+const currentCanConfirm = computed(() =>
+  currentAnswer.value ? isAnswered(currentAnswer.value) : false
+)
 
 const elapsed = ref(0)
 const remainSeconds = ref(undefined)
@@ -63,6 +102,16 @@ const currentAnswer = computed(() =>
 const currentIndex = computed(() =>
   answerableList.value.findIndex((item) => item.id === currentId.value)
 )
+
+/** 当前题目的文本上下文：供问小灵AI「讲讲这道题」使用 */
+const aiQuestionContext = computed(() => {
+  const cur = currentAnswer.value
+  if (!cur) return ''
+  const options = (cur.options || [])
+    .map((option) => `${option.optionKey}. ${option.content}`)
+    .join('\n')
+  return `【${questionTypeLabel(cur.questionType)}】${cur.questionContent}${options ? '\n' + options : ''}`
+})
 
 const singleModel = computed({
   get: () => (currentAnswer.value ? formModel[currentAnswer.value.questionId] || '' : ''),
@@ -132,6 +181,7 @@ function judgeOptions(answer) {
 function initFormModel() {
   Object.keys(formModel).forEach((key) => delete formModel[key])
   Object.keys(markedMap).forEach((key) => delete markedMap[key])
+  Object.keys(revealedMap).forEach((key) => delete revealedMap[key])
   sortedAnswers.value.forEach((answer) => {
     markedMap[answer.questionId] = !!answer.marked
     if (answer.questionType === 2) {
@@ -145,7 +195,98 @@ function initFormModel() {
     } else {
       formModel[answer.questionId] = answer.userAnswer || ''
     }
+    // 练习模式恢复进入时，已作答过的题直接保持「已揭示答案」状态
+    if (answerMode.value === 'practice' && hasSavedAnswer(answer)) {
+      revealedMap[answer.questionId] = true
+    }
   })
+}
+
+/** 后端明细中是否已有保存过的作答（用于恢复练习模式的揭示态） */
+function hasSavedAnswer(answer) {
+  const ua = answer?.userAnswer
+  if (Array.isArray(ua)) return ua.length > 0
+  return ua !== undefined && ua !== null && String(ua).trim() !== ''
+}
+
+/**
+ * 练习模式客观题前端即时判分（仅用于揭示时的颜色/标签，最终成绩以后端交卷判分为准）。
+ * 返回 true 对 / false 错 / null 无法即时判定（填空、主观题等）。
+ */
+function liveCorrect(answer) {
+  if (!answer) return null
+  if (answer.questionType !== 1 && answer.questionType !== 2 && answer.questionType !== 3) {
+    return null
+  }
+  const correctKeys = (answer.options || [])
+    .filter((o) => o.isCorrect)
+    .map((o) => o.optionKey)
+    .sort()
+    .join('')
+  if (!correctKeys) return null
+  const userKeys = parseChoiceArray(buildUserAnswer(answer)).sort().join('')
+  return userKeys === correctKeys
+}
+
+/** 练习模式：保存当前作答并立即揭示答案解析 */
+async function revealCurrentAnswer() {
+  const cur = currentAnswer.value
+  if (!cur || !currentCanConfirm.value) return
+  await persistAnswer(cur)
+  // 同步明细对象上的 userAnswer，供 QuestionReview 染色与答案对比
+  cur.userAnswer = buildUserAnswer(cur)
+  revealedMap[cur.questionId] = true
+}
+
+/** 单选/判断：选择后自动保存并立即揭示（练习模式） */
+async function onObjectiveChange() {
+  scheduleAutoSave()
+  if (answerMode.value !== 'practice') return
+  const cur = currentAnswer.value
+  if (!cur) return
+  await persistAnswer(cur)
+  cur.userAnswer = buildUserAnswer(cur)
+  revealedMap[cur.questionId] = true
+}
+
+/** 答题卡格子的样式（三种模式共用，保证状态口径一致） */
+function paletteCellClass(answer, idx) {
+  const base = { 'is-current': answer.id === currentId.value }
+  if (answerMode.value === 'recite') {
+    // 背题模式：题号仅用于浏览定位，不展示作答对错
+    return base
+  }
+  if (answerMode.value === 'practice' && revealedMap[answer.questionId]) {
+    const correct = liveCorrect(answer)
+    if (correct === true) return { ...base, 'is-correct': true }
+    if (correct === false) return { ...base, 'is-wrong': true }
+    return { ...base, 'is-revealed': true }
+  }
+  return {
+    ...base,
+    'is-answered': isAnswered(answer),
+    'is-marked': !!markedMap[answer.questionId]
+  }
+}
+
+/** 底部主按钮文案与行为（按模式区分） */
+const finalButtonText = computed(() => {
+  if (isRecite.value) return '完成背题'
+  if (isPractice.value) return '完成并查看解析'
+  return '完成并交卷'
+})
+
+async function handleFinalAction() {
+  if (isRecite.value) {
+    handleFinishRecite()
+  } else {
+    await handleSubmit(false)
+  }
+}
+
+function handleFinishRecite() {
+  const sid = detail.value?.record?.subjectId
+  router.push(sid ? `/subject/${sid}` : '/subjects')
 }
 
 function isAnswered(answer) {
@@ -207,7 +348,10 @@ async function goQuestion(answer) {
     paletteVisible.value = false
     return
   }
-  await persistAnswer()
+  // 背题模式没有作答内容，无需触发保存
+  if (answerMode.value !== 'recite') {
+    await persistAnswer()
+  }
   currentId.value = answer.id
   questionEnterAt = Date.now()
   paletteVisible.value = false
@@ -262,15 +406,16 @@ function stopTimer() {
 async function handleSubmit(auto = false) {
   if (!detail.value || submitting.value) return
   const unanswered = answerableList.value.length - answeredCount.value
+  const isPracticeMode = answerMode.value === 'practice'
   if (!auto) {
     try {
       await ElMessageBox.confirm(
         unanswered > 0
-          ? `还有 ${unanswered} 道题未作答，确定交卷吗？交卷后不可修改。`
-          : '所有题目均已作答，确定交卷吗？交卷后不可修改。',
-        '交卷确认',
+          ? `还有 ${unanswered} 道题未作答，确定${isPracticeMode ? '结束练习并查看成绩' : '交卷'}吗？提交后不可修改。`
+          : `所有题目均已作答，确定${isPracticeMode ? '结束练习' : '交卷'}吗？提交后不可修改。`,
+        isPracticeMode ? '结束练习' : '交卷确认',
         {
-          confirmButtonText: '确定交卷',
+          confirmButtonText: isPracticeMode ? '结束练习' : '确定交卷',
           cancelButtonText: '再检查一下',
           type: 'warning'
         }
@@ -298,11 +443,15 @@ async function handleSubmit(auto = false) {
 async function handleExit() {
   try {
     await ElMessageBox.confirm(
-      '退出后作答记录会保留，已自动保存的答案不会丢失。确定退出吗？',
-      '退出答题',
-      { confirmButtonText: '退出', cancelButtonText: '继续答题', type: 'warning' }
+      isRecite.value
+        ? '确定退出背题吗？'
+        : '退出后作答记录会保留，已自动保存的答案不会丢失。确定退出吗？',
+      isRecite.value ? '退出背题' : '退出答题',
+      { confirmButtonText: '退出', cancelButtonText: '继续', type: 'warning' }
     )
-    await persistAnswer()
+    if (!isRecite.value) {
+      await persistAnswer()
+    }
     router.push('/')
   } catch {
     /* 取消 */
@@ -321,7 +470,12 @@ async function bootstrap() {
       }
       rid = await createExamRecord({ paperId: paperId.value })
     }
-    const data = await getRecordDetail(rid)
+    // 练习/背题模式需要在答题过程中拿到答案解析，走练习专用详情接口；
+    // 考试模式仍走普通详情（答题中答案被后端屏蔽）
+    const data =
+      answerMode.value === 'exam'
+        ? await getRecordDetail(rid)
+        : await getPracticeRecordDetail(rid)
     detail.value = data
     if (data?.record?.status !== 0) {
       router.replace(`/result/${rid}`)
@@ -330,7 +484,10 @@ async function bootstrap() {
     initFormModel()
     currentId.value = answerableList.value[0]?.id || 0
     questionEnterAt = Date.now()
-    startTimer()
+    // 背题模式不计时、不自动交卷；考试/练习模式保留计时（练习记录一般无截止时间，仅累计用时）
+    if (answerMode.value !== 'recite') {
+      startTimer()
+    }
   } catch (e) {
     loadError.value = e?.message || '作答记录加载失败'
   } finally {
@@ -370,16 +527,21 @@ onBeforeUnmount(stopTimer)
         <el-button text :icon="Close" class="exit-btn" @click="handleExit" />
         <div class="topbar-center">
           <div class="topbar-line1">
+            <el-tag :type="modeTagType" size="small" effect="dark" round class="mode-tag">
+              {{ modeLabel }}
+            </el-tag>
             <span class="progress-text">
               第 {{ currentIndex + 1 }} / {{ answerableList.length }} 题
             </span>
             <span
+              v-if="!isRecite"
               class="timer"
               :class="{ 'is-danger': remainSeconds !== undefined && remainSeconds < 300 }"
             >
               <el-icon><Clock /></el-icon>
               {{ remainSeconds !== undefined ? formatSeconds(remainSeconds) : formatSeconds(elapsed) }}
             </span>
+            <span v-else class="timer timer--recite">答案直接展示</span>
             <el-button text class="palette-btn" @click="paletteVisible = true">
               <el-icon :size="20"><Grid /></el-icon>
             </el-button>
@@ -405,7 +567,16 @@ onBeforeUnmount(stopTimer)
             <div class="exam-html" v-html="parentMaterial.questionContent" />
           </div>
 
-          <div class="question-card lx-card">
+          <!-- 背题模式 / 练习模式已揭示：当前题直接渲染答案与解析（一页一题） -->
+          <QuestionReview
+            v-if="currentReviewView"
+            :answers="[currentAnswer]"
+            :start-index="currentIndex"
+            :show-answer="true"
+            class="inline-review"
+          />
+
+          <div v-else class="question-card lx-card">
             <div class="question-head">
               <span class="q-index">第 {{ currentIndex + 1 }} 题</span>
               <el-tag :type="questionTypeTag(currentAnswer.questionType)" size="small">
@@ -429,7 +600,7 @@ onBeforeUnmount(stopTimer)
               v-if="currentAnswer.questionType === 1"
               v-model="singleModel"
               class="option-group"
-              @change="scheduleAutoSave"
+              @change="onObjectiveChange"
             >
               <el-radio
                 v-for="option in currentAnswer.options || []"
@@ -465,7 +636,7 @@ onBeforeUnmount(stopTimer)
               v-else-if="currentAnswer.questionType === 3"
               v-model="singleModel"
               class="option-group judge-group"
-              @change="scheduleAutoSave"
+              @change="onObjectiveChange"
             >
               <el-radio
                 v-for="option in judgeOptions(currentAnswer)"
@@ -499,6 +670,24 @@ onBeforeUnmount(stopTimer)
               :placeholder="currentAnswer.questionType === 7 ? '请撰写论文…' : '请输入作答内容…'"
               @input="scheduleAutoSave"
             />
+
+            <!-- 练习模式：多选 / 填空 / 主观题需手动确认后揭示答案 -->
+            <div v-if="isPractice" class="practice-reveal">
+              <el-button
+                v-if="currentNeedConfirm"
+                type="primary"
+                size="large"
+                round
+                :disabled="!currentCanConfirm"
+                @click="revealCurrentAnswer"
+              >
+                确认答案 · 立即查看解析
+              </el-button>
+              <span v-else class="reveal-hint">
+                <el-icon><CircleCheckFilled /></el-icon>
+                选择答案后将立即显示解析
+              </span>
+            </div>
           </div>
 
           <!-- PC 底部翻页（手机端使用固定操作条） -->
@@ -514,8 +703,14 @@ onBeforeUnmount(stopTimer)
             >
               下一题<el-icon class="el-icon--right"><ArrowRight /></el-icon>
             </el-button>
-            <el-button v-else type="danger" size="large" :loading="submitting" @click="handleSubmit(false)">
-              <el-icon class="el-icon--left"><Check /></el-icon>完成并交卷
+            <el-button
+              v-else
+              :type="isRecite ? 'primary' : 'danger'"
+              size="large"
+              :loading="submitting"
+              @click="handleFinalAction"
+            >
+              <el-icon class="el-icon--left"><Check /></el-icon>{{ finalButtonText }}
             </el-button>
           </div>
         </main>
@@ -524,7 +719,13 @@ onBeforeUnmount(stopTimer)
         <aside class="run-aside">
           <div class="palette-card lx-card">
             <div class="palette-title">答题卡</div>
-            <div class="palette-stats">
+            <div v-if="isRecite" class="palette-stats palette-stats--single">
+              <div class="stat">
+                <span class="stat-num stat-num--blue">{{ answerableList.length }}</span>
+                <span class="stat-label">题目总数</span>
+              </div>
+            </div>
+            <div v-else class="palette-stats">
               <div class="stat">
                 <span class="stat-num stat-num--blue">{{ answeredCount }}</span>
                 <span class="stat-label">已答</span>
@@ -544,31 +745,40 @@ onBeforeUnmount(stopTimer)
                 :key="answer.id"
                 type="button"
                 class="palette-cell"
-                :class="{
-                  'is-current': answer.id === currentId,
-                  'is-answered': isAnswered(answer),
-                  'is-marked': markedMap[answer.questionId]
-                }"
+                :class="paletteCellClass(answer, idx)"
                 @click="goQuestion(answer)"
               >
                 {{ idx + 1 }}
-                <span v-if="markedMap[answer.questionId]" class="palette-dot" />
+                <span v-if="markedMap[answer.questionId] && answerMode === 'exam'" class="palette-dot" />
               </button>
             </div>
-            <div class="palette-legend">
+            <!-- 考试模式图例 -->
+            <div v-if="answerMode === 'exam'" class="palette-legend">
               <span><i class="legend-box is-answered" />已答</span>
               <span><i class="legend-box" />未答</span>
               <span><i class="legend-box is-current" />当前</span>
               <span><i class="legend-dot" />标记</span>
             </div>
+            <!-- 练习模式图例 -->
+            <div v-else-if="answerMode === 'practice'" class="palette-legend">
+              <span><i class="legend-box is-correct" />答对</span>
+              <span><i class="legend-box is-wrong" />答错</span>
+              <span><i class="legend-box is-answered" />已答</span>
+              <span><i class="legend-box is-current" />当前</span>
+            </div>
+            <!-- 背题模式图例 -->
+            <div v-else class="palette-legend">
+              <span><i class="legend-box is-current" />当前题</span>
+              <span class="legend-tip">点击题号直接查看答案</span>
+            </div>
             <el-button
-              type="danger"
+              :type="isRecite ? 'primary' : 'danger'"
               class="submit-btn"
               size="large"
               :loading="submitting"
-              @click="handleSubmit(false)"
+              @click="handleFinalAction"
             >
-              提交试卷
+              {{ finalButtonText }}
             </el-button>
           </div>
         </aside>
@@ -583,7 +793,17 @@ onBeforeUnmount(stopTimer)
         >
           <el-icon><ArrowLeft /></el-icon>
         </el-button>
+        <!-- 背题模式中间为题号入口；考试/练习模式保留标记 -->
         <el-button
+          v-if="isRecite"
+          class="action-bar__btn action-bar__mark"
+          @click="paletteVisible = true"
+        >
+          <el-icon><Grid /></el-icon>
+          <span>题号</span>
+        </el-button>
+        <el-button
+          v-else
           class="action-bar__btn action-bar__mark"
           :type="markedMap[currentAnswer.questionId] ? 'warning' : 'default'"
           @click="toggleMark"
@@ -599,15 +819,27 @@ onBeforeUnmount(stopTimer)
         >
           下一题<el-icon class="el-icon--right"><ArrowRight /></el-icon>
         </el-button>
-        <el-button v-else type="danger" class="action-bar__next" :loading="submitting" @click="handleSubmit(false)">
-          交卷
+        <el-button
+          v-else
+          :type="isRecite ? 'primary' : 'danger'"
+          class="action-bar__next"
+          :loading="submitting"
+          @click="handleFinalAction"
+        >
+          {{ finalButtonText }}
         </el-button>
       </footer>
 
       <!-- 手机题号抽屉 -->
       <el-drawer v-model="paletteVisible" title="答题卡" direction="rtl" size="82%">
         <div class="drawer-palette">
-          <div class="palette-stats">
+          <div v-if="isRecite" class="palette-stats palette-stats--single">
+            <div class="stat">
+              <span class="stat-num stat-num--blue">{{ answerableList.length }}</span>
+              <span class="stat-label">题目总数</span>
+            </div>
+          </div>
+          <div v-else class="palette-stats">
             <div class="stat">
               <span class="stat-num stat-num--blue">{{ answeredCount }}</span>
               <span class="stat-label">已答</span>
@@ -627,35 +859,48 @@ onBeforeUnmount(stopTimer)
               :key="answer.id"
               type="button"
               class="palette-cell"
-              :class="{
-                'is-current': answer.id === currentId,
-                'is-answered': isAnswered(answer),
-                'is-marked': markedMap[answer.questionId]
-              }"
+              :class="paletteCellClass(answer, idx)"
               @click="goQuestion(answer)"
             >
               {{ idx + 1 }}
-              <span v-if="markedMap[answer.questionId]" class="palette-dot" />
+              <span v-if="markedMap[answer.questionId] && answerMode === 'exam'" class="palette-dot" />
             </button>
           </div>
-          <div class="palette-legend">
+          <div v-if="answerMode === 'exam'" class="palette-legend">
             <span><i class="legend-box is-answered" />已答</span>
             <span><i class="legend-box" />未答</span>
             <span><i class="legend-box is-current" />当前</span>
             <span><i class="legend-dot" />标记</span>
           </div>
+          <div v-else-if="answerMode === 'practice'" class="palette-legend">
+            <span><i class="legend-box is-correct" />答对</span>
+            <span><i class="legend-box is-wrong" />答错</span>
+            <span><i class="legend-box is-answered" />已答</span>
+            <span><i class="legend-box is-current" />当前</span>
+          </div>
+          <div v-else class="palette-legend">
+            <span><i class="legend-box is-current" />当前题</span>
+            <span class="legend-tip">点击题号直接查看答案</span>
+          </div>
           <el-button
-            type="danger"
+            :type="isRecite ? 'primary' : 'danger'"
             class="submit-btn"
             size="large"
             :loading="submitting"
-            @click="paletteVisible = false; handleSubmit(false)"
+            @click="paletteVisible = false; handleFinalAction()"
           >
-            提交试卷
+            {{ finalButtonText }}
           </el-button>
         </div>
       </el-drawer>
     </template>
+
+    <!-- 问小灵AI：可针对当前题目直接向 AI 提问 -->
+    <AiAssistant
+      :question-context="aiQuestionContext"
+      align="left"
+      bottom-offset="calc(78px + env(safe-area-inset-bottom, 0px))"
+    />
   </div>
 </template>
 
@@ -1041,6 +1286,69 @@ onBeforeUnmount(stopTimer)
 }
 .drawer-palette {
   padding: 0 16px 24px;
+}
+
+/* ---------- 三种作答模式新增样式 ---------- */
+.mode-tag {
+  flex-shrink: 0;
+}
+.timer--recite {
+  color: #b88230;
+  background: #fdf3d8;
+}
+
+/* 练习模式确认条 */
+.practice-reveal {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px dashed var(--border-color);
+}
+.reveal-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--el-color-success);
+}
+
+/* 单题答案解析组件在答题页中的间距对齐题卡 */
+.inline-review {
+  margin-bottom: 0;
+}
+.inline-review :deep(.review-card) {
+  margin-bottom: 0;
+}
+
+/* 答题卡：练习模式即时对错色 */
+.palette-cell.is-correct {
+  color: #fff;
+  background: #52c41a;
+}
+.palette-cell.is-wrong {
+  color: #fff;
+  background: #ff4d4f;
+}
+.palette-cell.is-revealed {
+  color: #fff;
+  background: #13c2c2;
+}
+.palette-cell.is-current {
+  border-color: #e6a23c;
+  box-shadow: 0 0 0 2px rgba(230, 162, 60, 0.25);
+}
+.legend-box.is-correct {
+  background: #52c41a;
+}
+.legend-box.is-wrong {
+  background: #ff4d4f;
+}
+.legend-tip {
+  color: var(--text-secondary);
+}
+.palette-stats--single {
+  justify-content: center;
 }
 
 @media (min-width: 900px) {

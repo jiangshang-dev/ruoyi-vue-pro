@@ -35,6 +35,11 @@ export const getRecordDetail = (id) => {
   return request.get({ url: '/exam/record/detail?id=' + id })
 }
 
+/** 获得练习/背题模式详情（作答过程中即返回答案解析）：{ record, answers, showAnswer } */
+export const getPracticeRecordDetail = (id) => {
+  return request.get({ url: '/exam/record/practice-detail?id=' + id })
+}
+
 /** 获得作答记录 */
 export const getRecord = (id) => {
   return request.get({ url: '/exam/record/get?id=' + id })

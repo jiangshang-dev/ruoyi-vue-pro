@@ -56,6 +56,14 @@ const routes = [
         component: () => import('@/views/Profile.vue'),
         // 「我的」页面对游客展示未登录引导态，因此路由本身公开
         meta: { title: '我的', tab: 'profile', public: true }
+      },
+      {
+        // 答案/解析作为主框架内的子页面，保留顶部导航与底部 Tab，方便快速切回其他页面
+        path: 'result/:id',
+        name: 'ExamResult',
+        component: () => import('@/views/Result.vue'),
+        // 成绩/解析属于个人作答记录，必须登录
+        meta: { title: '答案解析', requiresAuth: true }
       }
     ]
   },
@@ -63,15 +71,8 @@ const routes = [
     path: '/exam/run',
     name: 'ExamRun',
     component: () => import('@/views/ExamRun.vue'),
-    // 答题页是真正的刷题动作，必须登录
+    // 答题页是真正的刷题动作，必须登录；答题过程保持全屏沉浸
     meta: { title: '在线答题', requiresAuth: true }
-  },
-  {
-    path: '/result/:id',
-    name: 'ExamResult',
-    component: () => import('@/views/Result.vue'),
-    // 成绩/解析属于个人作答记录，必须登录
-    meta: { title: '答题结果', requiresAuth: true }
   },
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ]

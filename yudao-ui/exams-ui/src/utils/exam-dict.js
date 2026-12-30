@@ -58,6 +58,13 @@ export const PRACTICE_MODE_MAP = {
   5: '收藏练习'
 }
 
+// 自定义练习的作答模式：exam 统一交卷判分 / practice 逐题即时出答案 / recite 直接背答案
+export const ANSWER_MODE_OPTIONS = [
+  { value: 'exam', label: '考试模式', desc: '全部做完后统一交卷、判分并查看答案' },
+  { value: 'practice', label: '练习模式', desc: '每做完一题立即显示正确答案与解析' },
+  { value: 'recite', label: '背题模式', desc: '题目自带答案解析，无需作答，直接背诵' }
+]
+
 // 记录状态：0 作答中 10 待阅卷 20 已完成 30 已过期
 export const RECORD_STATUS_MAP = {
   0: '作答中',

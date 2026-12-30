@@ -10,6 +10,7 @@ import {
   Coin
 } from '@element-plus/icons-vue'
 
+import AiAssistant from '@/components/AiAssistant.vue'
 import { getLearnerProfile } from '@/api/learner'
 import { useUserStore } from '@/store/user'
 
@@ -124,6 +125,9 @@ watch(
     <main class="layout__main">
       <router-view />
     </main>
+
+    <!-- 问小灵AI：全站悬浮的 AI 助手入口 -->
+    <AiAssistant />
 
     <!-- 手机底部 TabBar -->
     <nav class="tabbar">
