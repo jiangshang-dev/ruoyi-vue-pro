@@ -1,0 +1,193 @@
+/* 灵犀刷题 · 全局样式（B 站风格：蓝 #00a1d6 / 粉 #fb7299） */
+:root {
+  --brand-blue: #00a1d6;
+  --brand-blue-dark: #0087b5;
+  --brand-blue-light: #e5f6fc;
+  --brand-pink: #fb7299;
+  --brand-pink-light: #ffeef3;
+  --bg: #f4f5f7;
+  --card-bg: #ffffff;
+  --card-radius: 16px;
+  --text-main: #18191c;
+  --text-regular: #61666d;
+  --text-secondary: #9499a0;
+  --border-color: #e3e5e7;
+  --tabbar-height: 58px;
+  --header-height: 60px;
+
+  /* 覆盖 Element Plus 主色为 B 站蓝 */
+  --el-color-primary: #00a1d6;
+  --el-color-primary-light-3: #4dbfe3;
+  --el-color-primary-light-5: #80d0ea;
+  --el-color-primary-light-7: #b3e4f3;
+  --el-color-primary-light-8: #ccecf7;
+  --el-color-primary-light-9: #e5f6fc;
+  --el-color-primary-dark-2: #0087b5;
+  --el-border-radius-base: 10px;
+  --el-font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial,
+    sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text-main);
+  font-family: var(--el-font-family);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+#app {
+  min-height: 100%;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img {
+  max-width: 100%;
+}
+
+button {
+  font-family: inherit;
+}
+
+/* ---------- 工具类 ---------- */
+.lx-container {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 14px;
+}
+
+.text-ellipsis {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.text-ellipsis-2 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.text-ellipsis-3 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.lx-card {
+  background: var(--card-bg);
+  border-radius: var(--card-radius);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+}
+
+.lx-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 2px 12px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.lx-section-title::before {
+  content: '';
+  width: 4px;
+  height: 16px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--brand-blue), var(--brand-pink));
+}
+
+.lx-section-title .more {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.safe-bottom {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+}
+
+/* 富文本题干 */
+.exam-html {
+  word-break: break-word;
+}
+.exam-html p {
+  margin: 0 0 8px;
+}
+.exam-html img {
+  max-width: 100%;
+  border-radius: 8px;
+}
+.exam-html table {
+  max-width: 100%;
+  border-collapse: collapse;
+}
+.exam-html td,
+.exam-html th {
+  padding: 5px 10px;
+  border: 1px solid var(--border-color);
+}
+.exam-html ul,
+.exam-html ol {
+  padding-left: 22px;
+  margin: 6px 0;
+}
+
+/* Element 细节微调 */
+.el-button {
+  font-weight: 500;
+}
+.el-button--primary {
+  --el-button-bg-color: var(--brand-blue);
+  --el-button-border-color: var(--brand-blue);
+  --el-button-hover-bg-color: var(--brand-blue-dark);
+  --el-button-hover-border-color: var(--brand-blue-dark);
+  --el-button-active-bg-color: var(--brand-blue-dark);
+  --el-button-active-border-color: var(--brand-blue-dark);
+}
+.el-tag {
+  border-radius: 8px;
+}
+
+/* 路由切换淡入 */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.18s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+/* PC 端 */
+@media (min-width: 900px) {
+  body {
+    font-size: 14.5px;
+  }
+  .lx-container {
+    padding: 0 24px;
+  }
+}

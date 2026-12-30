@@ -260,3 +260,14 @@ justauth:
     type: REDIS
     prefix: 'social_auth_state:' # 缓存前缀，目前只对 Redis 缓存生效，默认 JUSTAUTH::STATE::
     timeout: 24h # 超时时长，目前只对 Redis 缓存生效，默认 3 分钟
+
+# 刷题考试模块：邮箱验证码登录的 SMTP 配置
+exam:
+  mail:
+    enable: true   # true 且 host 已配置时真实发信；false 时验证码打印在后端日志
+    host: "smtp.163.com"        # 例如 smtp.qq.com / smtp.163.com
+    port: 465
+    ssl: true
+    username: "18747633468@163.com"    # 发件邮箱账号
+    password: "GEfyuvP9bqqZE6af"    # 邮箱 SMTP 授权码（不是登录密码）
+    from: "灵犀刷题 <18747633468@163.com>" # 发件人，一般与 username 保持一致

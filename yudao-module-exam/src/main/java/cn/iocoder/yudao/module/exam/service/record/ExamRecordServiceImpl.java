@@ -32,6 +32,7 @@ import cn.iocoder.yudao.module.exam.dal.mysql.record.ExamRecordMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.subject.ExamSubjectMapper;
 import cn.iocoder.yudao.module.exam.dal.mysql.wrongquestion.ExamWrongQuestionMapper;
 import cn.iocoder.yudao.module.exam.enums.*;
+import cn.iocoder.yudao.module.exam.service.point.ExamPointService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -87,6 +88,11 @@ public class ExamRecordServiceImpl implements ExamRecordService {
     private ExamSubjectMapper subjectMapper;
     @Resource
     private ExamKnowledgePointMapper knowledgePointMapper;
+    /**
+     * 积分服务：字段名统一加 exam 前缀，避免与 bizlog-sdk 同名 Bean 冲突
+     */
+    @Resource
+    private ExamPointService examPointService;
 
     // ========== 开始考试 / 练习 ==========
 
@@ -511,7 +517,33 @@ public class ExamRecordServiceImpl implements ExamRecordService {
         recordWrongQuestions(record, answers, questionMap);
         updateQuestionStatistics(answers, questionMap);
 
+        // 6. 积分奖励：练习按作答 / 答对数发放，考试按交卷与是否及格发放。
+        //    积分服务使用独立事务（REQUIRES_NEW），且此处 try/catch 兜底，积分异常绝不影响交卷主流程。
+        grantSubmitPoints(record, answerCount, correctCount);
+
         return BeanUtils.toBean(record, ExamRecordSubmitRespVO.class);
+    }
+
+    /**
+     * 交卷后发放积分（练习 / 考试分别处理，内部按业务编号幂等）
+     *
+     * @param record       考试记录（已汇总判分结果）
+     * @param answerCount  作答题数
+     * @param correctCount 答对题数
+     */
+    private void grantSubmitPoints(ExamRecordDO record, int answerCount, int correctCount) {
+        try {
+            if (ExamRecordTypeEnum.PRACTICE.getType().equals(record.getType())) {
+                examPointService.grantPracticeOnSubmit(record.getUserId(), record.getId(),
+                        answerCount, correctCount);
+            } else if (ExamRecordTypeEnum.EXAM.getType().equals(record.getType())) {
+                examPointService.grantExamOnSubmit(record.getUserId(), record.getId(),
+                        record.getPassed());
+            }
+        } catch (Exception e) {
+            log.error("[grantSubmitPoints][recordId({}) userId({}) 发放积分失败]",
+                    record.getId(), record.getUserId(), e);
+        }
     }
 
     private Map<Long, List<ExamQuestionPointDO>> getQuestionPointMap(List<ExamAnswerDO> answers) {

@@ -62,4 +62,11 @@ public interface ErrorCodeConstants {
     ErrorCode WRONG_QUESTION_NOT_EXISTS = new ErrorCode(1_050_007_000, "错题不存在");
     ErrorCode FAVORITE_NOT_EXISTS = new ErrorCode(1_050_007_001, "收藏记录不存在");
 
+    // ========== 邮箱认证 / 学员资料 / 积分体系 1-050-008-000 ==========
+    ErrorCode AUTH_EMAIL_CODE_SEND_TOO_FREQUENT = new ErrorCode(1_050_008_000, "验证码发送过于频繁，请稍后再试");
+    ErrorCode AUTH_EMAIL_CODE_ERROR = new ErrorCode(1_050_008_001, "验证码错误或已过期");
+    ErrorCode AUTH_EMAIL_SEND_FAIL = new ErrorCode(1_050_008_002, "邮件发送失败，请稍后重试或联系管理员");
+    ErrorCode LEARNER_USER_NOT_EXISTS = new ErrorCode(1_050_008_003, "学员用户不存在");
+    ErrorCode AUTH_USER_CREATE_FAIL = new ErrorCode(1_050_008_004, "学员账号创建失败，请稍后重试");
+
 }

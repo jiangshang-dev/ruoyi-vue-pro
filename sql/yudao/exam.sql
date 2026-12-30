@@ -431,6 +431,79 @@ CREATE TABLE `exam_question_favorite`  (
   INDEX `idx_question_id`(`question_id` ASC) USING BTREE
 ) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '题目收藏表';
 
+-- ----------------------------
+-- 13. 积分配置（全局单行，id 固定为 1；不存在时服务端按默认值兜底并尝试初始化）
+-- ----------------------------
+CREATE TABLE IF NOT EXISTS `exam_point_config`  (
+  `id` bigint NOT NULL COMMENT '配置编号，固定为 1',
+  `enabled` bit(1) NOT NULL DEFAULT b'1' COMMENT '是否开启积分体系',
+  `daily_login_points` int NOT NULL DEFAULT 5 COMMENT '每日登录积分',
+  `streak_cycle_days` int NOT NULL DEFAULT 7 COMMENT '连续签到奖励周期（天）',
+  `streak7_bonus_points` int NOT NULL DEFAULT 20 COMMENT '连签满一个周期额外奖励积分',
+  `practice_question_points` int NOT NULL DEFAULT 2 COMMENT '练习时每作答一题获得的积分',
+  `practice_correct_points` int NOT NULL DEFAULT 3 COMMENT '练习时每答对一题额外获得的积分',
+  `exam_submit_points` int NOT NULL DEFAULT 10 COMMENT '考试交卷参与积分',
+  `exam_pass_bonus_points` int NOT NULL DEFAULT 30 COMMENT '考试达到及格分额外奖励积分',
+  `creator` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT '' COMMENT '创建者',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT '' COMMENT '更新者',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '考试积分配置表';
+
+-- 默认积分配置（幂等：已存在 id=1 时不覆盖管理端修改）
+INSERT INTO `exam_point_config` (`id`, `enabled`, `daily_login_points`, `streak_cycle_days`, `streak7_bonus_points`, `practice_question_points`, `practice_correct_points`, `exam_submit_points`, `exam_pass_bonus_points`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `tenant_id`)
+VALUES (1, b'1', 5, 7, 20, 2, 3, 10, 30, 'admin', '2026-12-30 12:00:00', 'admin', '2026-12-30 12:00:00', b'0', 1)
+ON DUPLICATE KEY UPDATE `id` = VALUES(`id`);
+
+-- ----------------------------
+-- 14. 学员档案（邮箱验证码登录用户的扩展信息：简介、总积分、连签）
+-- ----------------------------
+CREATE TABLE IF NOT EXISTS `exam_learner_profile`  (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '档案编号',
+  `user_id` bigint NOT NULL COMMENT '学员用户编号，关联 system_users.id',
+  `introduction` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT '' COMMENT '个人简介',
+  `total_points` int NOT NULL DEFAULT 0 COMMENT '累计总积分',
+  `continuous_days` int NOT NULL DEFAULT 0 COMMENT '连续签到天数',
+  `last_login_date` date NULL DEFAULT NULL COMMENT '最近一次登录日期',
+  `last_reward_date` date NULL DEFAULT NULL COMMENT '最近一次发放每日登录积分的日期',
+  `creator` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT '' COMMENT '创建者',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT '' COMMENT '更新者',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE INDEX `uk_user_id`(`user_id` ASC) USING BTREE,
+  INDEX `idx_last_reward_date`(`last_reward_date` ASC) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '考试学员档案表';
+
+-- ----------------------------
+-- 15. 积分流水（每一笔积分变动；uk_user_biz_type 保证同一业务幂等发放）
+-- ----------------------------
+CREATE TABLE IF NOT EXISTS `exam_point_record`  (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '流水编号',
+  `user_id` bigint NOT NULL COMMENT '学员用户编号，关联 system_users.id',
+  `change_points` int NOT NULL DEFAULT 0 COMMENT '积分变动值（正数为获得，负数为扣减）',
+  `balance_after` int NOT NULL DEFAULT 0 COMMENT '变动后积分余额',
+  `type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '积分类型（daily_login 每日登录 / streak_bonus 连签奖励 / practice 练习 / exam 考试 / exam_pass 考试通过 / admin_adjust 管理调整）',
+  `biz_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '业务编号（如 daily:2026-12-30、practice:1001、exam:1002、pass:1002）',
+  `title` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT '流水标题',
+  `remark` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '备注',
+  `creator` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT '' COMMENT '创建者',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT '' COMMENT '更新者',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE INDEX `uk_user_biz_type`(`user_id` ASC, `type` ASC, `biz_id` ASC, `tenant_id` ASC) USING BTREE,
+  INDEX `idx_user_id`(`user_id` ASC) USING BTREE,
+  INDEX `idx_type_create_time`(`type` ASC, `create_time` ASC) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '考试积分流水表';
+
 -- ==========================================================================================
 -- 二、字典数据（system_dict_type / system_dict_data）
 --     幂等处理：先按字典类型精确删除，再插入
@@ -565,8 +638,11 @@ INSERT INTO `system_dict_data` (`sort`, `label`, `value`, `dict_type`, `status`,
 --       3. 学员端（做题 / 考试 / 错题本）建议使用独立前台或 uni-app 实现，不占用管理端菜单。
 -- ==========================================================================================
 
-DELETE FROM `system_role_menu` WHERE `menu_id` BETWEEN 25500 AND 25599;
-DELETE FROM `system_menu` WHERE `id` BETWEEN 25500 AND 25599;
+DELETE FROM `system_role_menu` WHERE `menu_id` BETWEEN 25500 AND 25699;
+DELETE FROM `system_menu` WHERE `id` BETWEEN 25500 AND 25699;
+
+-- 品牌化：默认租户名称由「芋道源码」改为「灵犀刷题」（与管理端 .env 的 VITE_APP_DEFAULT_LOGIN_TENANT 保持一致；按主键更新，可重复执行）
+UPDATE `system_tenant` SET `name` = '灵犀刷题' WHERE `id` = 1 AND `deleted` = b'0';
 
 -- 一级目录
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25500, '考试中心', '', 1, 60, 0, '/exam', 'ep:edit-pen', NULL, NULL, 0, b'1', b'1', b'1', 'admin', '2026-12-30 00:00:00', 'admin', '2026-12-30 00:00:00', b'0');
@@ -625,6 +701,17 @@ INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_i
 -- 我的错题本 / 我的收藏（学员视角页面，登录用户即可访问；后端未加按钮级权限）
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25508, '我的错题本', '', 2, 8, 25500, 'wrong-question', 'ep:warning-filled', 'exam/wrongQuestion/index', 'ExamWrongQuestion', 0, b'1', b'1', b'1', 'admin', '2026-12-30 00:00:00', 'admin', '2026-12-30 00:00:00', b'0');
 INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25509, '我的收藏', '', 2, 9, 25500, 'favorite', 'ep:star-filled', 'exam/favorite/index', 'ExamFavorite', 0, b'1', b'1', b'1', 'admin', '2026-12-30 00:00:00', 'admin', '2026-12-30 00:00:00', b'0');
+
+-- 积分体系：积分配置 / 积分流水（sort 取 10、11，排在既有 9 个考试菜单之后）
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25600, '积分配置', 'exam:point-config:query', 2, 10, 25500, 'point-config', 'ep:coin', 'exam/point/config/index', 'ExamPointConfig', 0, b'1', b'1', b'1', 'admin', '2026-12-30 12:00:00', 'admin', '2026-12-30 12:00:00', b'0');
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25601, '积分流水', 'exam:point-record:query', 2, 11, 25500, 'point-record', 'ep:gold-medal', 'exam/point/record/index', 'ExamPointRecord', 0, b'1', b'1', b'1', 'admin', '2026-12-30 12:00:00', 'admin', '2026-12-30 12:00:00', b'0');
+
+-- 按钮权限：积分配置
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25610, '积分配置查询', 'exam:point-config:query', 3, 1, 25600, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', '2026-12-30 12:00:00', 'admin', '2026-12-30 12:00:00', b'0');
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25611, '积分配置修改', 'exam:point-config:update', 3, 2, 25600, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', '2026-12-30 12:00:00', 'admin', '2026-12-30 12:00:00', b'0');
+
+-- 按钮权限：积分流水
+INSERT INTO `system_menu` (`id`, `name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES (25620, '积分流水查询', 'exam:point-record:query', 3, 1, 25601, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', '2026-12-30 12:00:00', 'admin', '2026-12-30 12:00:00', b'0');
 
 -- ==========================================================================================
 -- 四、示例数据（软考：软件设计师、系统架构设计师）
